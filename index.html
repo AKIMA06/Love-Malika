@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#050307">
+<meta name="theme-color" content="#030207">
 <title>Для тебя, Малика 🌹</title>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -20,10 +20,10 @@ body {
     min-height: 100dvh;
     overflow: hidden;
     background:
-        radial-gradient(ellipse at 50% 48%,
+        radial-gradient(ellipse at 50% 46%,
         #190817 0%,
-        #0b050d 48%,
-        #030205 100%);
+        #0b050e 48%,
+        #020104 100%);
     color: #ffe4ef;
     font-family: Georgia, serif;
 }
@@ -35,39 +35,37 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 25px 10px;
-    padding-top: max(25px, env(safe-area-inset-top));
-    padding-bottom: max(25px, env(safe-area-inset-bottom));
+    padding: 22px 8px;
+    padding-top: max(22px, env(safe-area-inset-top));
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
 }
 
 .title {
     font-size: clamp(24px, 7vw, 33px);
-    color: #ffd4e8;
     text-align: center;
     letter-spacing: 2px;
-    text-shadow: 0 0 18px #ff4d9d;
+    color: #ffd2e6;
+    text-shadow: 0 0 18px #ff438c;
     margin-bottom: 4px;
 }
 
 .subtitle {
-    color: #d7a8c0;
-    font-size: 15px;
-    letter-spacing: 3px;
-    margin-bottom: 2px;
-    animation: glow 2s infinite alternate;
+    color: #d99ab9;
+    font-size: 13px;
+    letter-spacing: 4px;
+    margin-bottom: 4px;
 }
 
 canvas {
-    width: min(94vw, 440px);
-    height: min(94vw, 440px, 55dvh);
+    width: min(96vw, 460px);
+    height: min(96vw, 460px, 57dvh);
     display: block;
-    filter: drop-shadow(0 0 16px #ff398b44);
 }
 
 .message {
     max-width: 370px;
     text-align: center;
-    font-size: clamp(18px, 5vw, 23px);
+    font-size: clamp(18px, 5vw, 22px);
     line-height: 1.5;
     color: #ffe5f0;
     text-shadow: 0 0 12px #ff4d9d66;
@@ -78,12 +76,7 @@ canvas {
     display: block;
     color: #ff9bc5;
     font-size: 20px;
-    margin-top: 10px;
-}
-
-@keyframes glow {
-    from { opacity: 0.65; }
-    to { opacity: 1; }
+    margin-top: 9px;
 }
 </style>
 </head>
@@ -91,103 +84,105 @@ canvas {
 <body>
 
 <div class="scene">
-
     <div class="title">Для тебя, Малика 💗</div>
     <div class="subtitle">С ЛЮБОВЬЮ...</div>
 
     <canvas id="rose"></canvas>
 
     <div class="message">
-        Даже среди миллионов звёзд
-        мой взгляд всегда найдёт тебя.
+        Среди миллионов прекрасных вещей
+        ты остаёшься моей самой любимой.
 
-        <span>Ты особенная для меня. ❤️</span>
+        <span>Это роза для тебя. ❤️</span>
     </div>
-
 </div>
 
 <script>
 
 const tg = window.Telegram?.WebApp;
-
 if (tg) {
     tg.ready();
     tg.expand();
 }
 
 const canvas = document.getElementById("rose");
-const ctx = canvas.getContext("2d");
+const ctx = canvas.getContext("2d", {
+    alpha: true
+});
 
-const SIZE = 420;
+const W = 500;
+const H = 500;
+
 let particles = [];
+let width = 0;
+let height = 0;
+let lastTime = 0;
 let startTime = null;
 
-const colors = [
-    "#ff174f",
-    "#ff367d",
-    "#ff5ca8",
-    "#ff91c5",
-    "#ffc1dc",
-    "#ffffff",
-    "#d90055"
-];
+const phrase = "для ☆ тебя";
 
-const symbols = ["·", "✦", "✧", "♥", "•", "⋆"];
+const palette = [
+    "#ff174f",
+    "#ff3678",
+    "#ff5598",
+    "#ff83b4",
+    "#ffc0d8",
+    "#ffffff",
+    "#e60052"
+];
 
 function random(min, max) {
     return min + Math.random() * (max - min);
 }
 
-// Создание частиц лепестков
-
-function createPetal(angle, length, width, base, count, layer) {
-
-    for (let i = 0; i < count; i++) {
-
-        const u = random(0.06, 0.98);
-        const v = random(-1, 1);
-
-        const spread = Math.pow(Math.sin(Math.PI * u), 0.75);
-
-        const radius = base + u * length;
-        const side = v * width * spread;
-
-        const x =
-            210 +
-            Math.cos(angle) * radius -
-            Math.sin(angle) * side;
-
-        const y =
-            205 +
-            Math.sin(angle) * radius * 0.78 +
-            Math.cos(angle) * side * 0.78;
-
-        particles.push({
-            x,
-            y,
-            size: random(5, 9),
-            color: colors[Math.floor(Math.random() * colors.length)],
-            symbol: symbols[Math.floor(Math.random() * symbols.length)],
-            delay: random(0, 2.5) + layer * 0.25,
-            phase: random(0, Math.PI * 2),
-            speed: random(1, 3),
-            layer
-        });
-    }
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
 }
 
-// Внешние лепестки
+// Объёмная поверхность одного лепестка
+
+function petalPoint(angle, u, v, layer, length, petalWidth) {
+
+    const spread = Math.pow(
+        Math.sin(Math.PI * u),
+        0.72
+    );
+
+    const radius = 24 + u * length;
+
+    const side = v * petalWidth * spread;
+
+    const radialX = Math.cos(angle);
+    const radialY = Math.sin(angle);
+
+    const tangentX = -radialY;
+    const tangentY = radialX;
+
+    const x = radialX * radius + tangentX * side;
+    const y = radialY * radius + tangentY * side;
+
+    // Изгиб и чашеобразная форма лепестка
+
+    const z =
+        layer * 10 +
+        Math.sin(Math.PI * u) * 25 +
+        Math.pow(Math.abs(v), 1.8) * 15 +
+        Math.pow(u, 3) * 22;
+
+    return { x, y, z };
+}
+
+// Построение цветка
 
 function createRose() {
 
     particles = [];
 
-    // Три слоя лепестков
-
     const layers = [
-        { petals: 10, length: 112, width: 43, base: 22, count: 48 },
-        { petals: 8, length: 91, width: 38, base: 12, count: 52 },
-        { petals: 6, length: 67, width: 32, base: 3, count: 58 }
+        { petals: 9, length: 155, width: 59, rows: 8, cols: 5 },
+        { petals: 8, length: 127, width: 52, rows: 8, cols: 5 },
+        { petals: 7, length: 98, width: 43, rows: 8, cols: 5 },
+        { petals: 6, length: 69, width: 34, rows: 7, cols: 4 }
     ];
 
     layers.forEach((layer, layerIndex) => {
@@ -195,124 +190,259 @@ function createRose() {
         for (let p = 0; p < layer.petals; p++) {
 
             const angle =
-                (Math.PI * 2 * p / layer.petals) +
-                layerIndex * 0.31;
+                p * Math.PI * 2 / layer.petals +
+                layerIndex * 0.32;
 
-            createPetal(
-                angle,
-                layer.length,
-                layer.width,
-                layer.base,
-                layer.count,
-                layerIndex
-            );
+            for (let row = 0; row < layer.rows; row++) {
+
+                const u = 0.12 +
+                    row / layer.rows * 0.80;
+
+                for (let col = 0; col < layer.cols; col++) {
+
+                    const v =
+                        -0.82 +
+                        col / Math.max(1, layer.cols - 1) * 1.64;
+
+                    const point = petalPoint(
+                        angle,
+                        u,
+                        v,
+                        layerIndex,
+                        layer.length,
+                        layer.width
+                    );
+
+                    particles.push({
+                        ...point,
+                        angle,
+                        layer: layerIndex,
+                        color: palette[
+                            Math.floor(Math.random() * palette.length)
+                        ],
+                        size: random(5.5, 7.3),
+                        phase: random(0, Math.PI * 2),
+                        delay: random(0, 0.65)
+                    });
+                }
+            }
         }
     });
 
-    // Спираль в центре розы
+    // Спираль сердцевины розы
 
-    for (let i = 0; i < 180; i++) {
+    for (let i = 0; i < 170; i++) {
 
-        const angle = i * 0.19;
-        const radius = 3 + i * 0.19;
-
-        particles.push({
-            x: 210 + Math.cos(angle) * radius,
-            y: 205 + Math.sin(angle) * radius * 0.78,
-            size: random(5, 9),
-            color: colors[Math.floor(Math.random() * colors.length)],
-            symbol: symbols[Math.floor(Math.random() * symbols.length)],
-            delay: random(0, 2),
-            phase: random(0, Math.PI * 2),
-            speed: random(1, 3),
-            layer: 3
-        });
-    }
-
-    // Маленькие светящиеся частицы вокруг
-
-    for (let i = 0; i < 100; i++) {
-
-        const angle = random(0, Math.PI * 2);
-        const radius = random(145, 190);
+        const t = i / 170;
+        const angle = i * 0.23;
+        const radius = 3 + t * 38;
 
         particles.push({
-            x: 210 + Math.cos(angle) * radius,
-            y: 205 + Math.sin(angle) * radius,
-            size: random(3, 6),
-            color: colors[Math.floor(Math.random() * colors.length)],
-            symbol: "·",
-            delay: random(1, 4),
+            x: Math.cos(angle) * radius,
+            y: Math.sin(angle) * radius,
+            z: 45 + t * 12,
+            angle,
+            layer: 5,
+            color: palette[
+                Math.floor(Math.random() * palette.length)
+            ],
+            size: random(5.5, 7),
             phase: random(0, Math.PI * 2),
-            speed: random(1, 3),
-            layer: 4
+            delay: random(0, 0.5)
         });
     }
 }
+
+// Размер холста
 
 function resize() {
 
     const rect = canvas.getBoundingClientRect();
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        1.5
+    );
 
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
+    width = rect.width;
+    height = rect.height;
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
 
     ctx.setTransform(
-        canvas.width / SIZE,
+        canvas.width / W,
         0,
         0,
-        canvas.height / SIZE,
+        canvas.height / H,
         0,
         0
     );
 }
 
+// Проекция 3D в 2D
+
+function project(p, rotation, breath) {
+
+    const x = p.x;
+    const y = p.y;
+    const z = p.z;
+
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+
+    const rotatedX = x * cos - z * sin;
+    const rotatedZ = x * sin + z * cos;
+
+    const perspective =
+        1 / (1 + rotatedZ / 950);
+
+    const scale = 1.04 * perspective * breath;
+
+    return {
+        x: 250 + rotatedX * scale,
+        y: 245 + y * 0.78 * scale -
+            rotatedZ * 0.43 * scale,
+        depth: rotatedZ,
+        scale
+    };
+}
+
+// Основная анимация
+
 function draw(time) {
 
-    if (!startTime) startTime = time;
+    if (startTime === null) {
+        startTime = time;
+    }
 
     const elapsed = (time - startTime) / 1000;
 
-    ctx.clearRect(0, 0, SIZE, SIZE);
+    // Ограничиваем скачок времени после сворачивания приложения
 
-    // Появление розы
+    const delta = lastTime
+        ? Math.min((time - lastTime) / 1000, 0.05)
+        : 0;
 
-    particles.forEach(p => {
+    lastTime = time;
 
-        const progress = Math.max(
-            0,
-            Math.min(1, (elapsed - p.delay) / 2.2)
+    ctx.clearRect(0, 0, W, H);
+
+    const rotation =
+        Math.sin(elapsed * 0.32) * 0.075;
+
+    const breath =
+        1 + Math.sin(elapsed * 1.25) * 0.009;
+
+    // Мягкое свечение за цветком
+
+    const glow = ctx.createRadialGradient(
+        250, 245, 10,
+        250, 245, 220
+    );
+
+    glow.addColorStop(0, "rgba(255,35,110,0.13)");
+    glow.addColorStop(0.55, "rgba(150,10,75,0.06)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Сортировка по глубине для эффекта объёма
+
+    const visible = particles.map(p => {
+
+        const projected = project(
+            p,
+            rotation,
+            breath
         );
 
-        const ease = progress * progress * (3 - 2 * progress);
+        return {
+            p,
+            projected
+        };
 
-        const angle = p.phase + elapsed * 0.7;
+    }).sort((a, b) =>
+        b.projected.depth - a.projected.depth
+    );
 
-        // Частицы прилетают из разных направлений
+    visible.forEach(({p, projected}) => {
 
-        const startX = 210 + Math.cos(angle) * 230;
-        const startY = 205 + Math.sin(angle) * 230;
+        const appear = clamp(
+            (elapsed - p.delay) / 1.6,
+            0,
+            1
+        );
 
-        const x = startX + (p.x - startX) * ease;
-        const y = startY + (p.y - startY) * ease;
+        if (appear <= 0) return;
 
-        const twinkle =
-            0.65 + Math.sin(time / 500 * p.speed + p.phase) * 0.35;
+        const flicker =
+            0.78 +
+            Math.sin(elapsed * 2.2 + p.phase) * 0.22;
 
-        ctx.globalAlpha = progress * twinkle;
+        const brightness = flicker * appear;
 
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 7;
+        // Тень и свечение надписей
 
-        ctx.font = `bold ${p.size}px Georgia`;
+        ctx.save();
+
+        ctx.translate(
+            projected.x,
+            projected.y
+        );
+
+        // Надписи слегка следуют повороту лепестка
+
+        ctx.rotate(
+            p.angle + Math.PI / 2
+        );
+
+        const size = p.size * projected.scale;
+
+        ctx.font = `bold ${size}px Georgia`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        ctx.fillText(p.symbol, x, y);
+        ctx.globalAlpha = brightness * 0.95;
+
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 5 * projected.scale;
+
+        ctx.fillText(
+            phrase,
+            0,
+            0
+        );
+
+        ctx.restore();
     });
+
+    // Тонкие светящиеся частицы вокруг цветка
+
+    for (let i = 0; i < 18; i++) {
+
+        const angle =
+            elapsed * 0.22 + i * Math.PI * 2 / 18;
+
+        const radius = 190 + Math.sin(
+            elapsed + i
+        ) * 8;
+
+        const x = 250 + Math.cos(angle) * radius;
+        const y = 245 + Math.sin(angle) * radius * 0.7;
+
+        ctx.globalAlpha =
+            0.35 + Math.sin(elapsed * 2 + i) * 0.2;
+
+        ctx.fillStyle = "#ffb5d4";
+        ctx.shadowColor = "#ff4d9d";
+        ctx.shadowBlur = 10;
+
+        ctx.font = "8px Georgia";
+        ctx.fillText("✦", x, y);
+    }
 
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -328,7 +458,6 @@ window.addEventListener("resize", resize);
 requestAnimationFrame(draw);
 
 </script>
-
 </body>
 </html>
 
