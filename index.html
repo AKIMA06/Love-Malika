@@ -1,675 +1,189 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#08030b">
-<title>Для тебя, Малика 🌹</title>
-
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-
+<title>heart</title>
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    min-height: 100vh;
-    min-height: 100dvh;
-    overflow: hidden;
-    background:
-        radial-gradient(ellipse at 50% 43%,
-        #281025 0%,
-        #100711 55%,
-        #030205 100%);
-    color: #ffe4ef;
-    font-family: Georgia, serif;
-}
-
-.scene {
-    min-height: 100vh;
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 18px 8px;
-    padding-top: max(18px, env(safe-area-inset-top));
-    padding-bottom: max(18px, env(safe-area-inset-bottom));
-}
-
-.title {
-    font-size: clamp(24px, 7vw, 33px);
-    text-align: center;
-    color: #ffd2e6;
-    letter-spacing: 1px;
-    text-shadow: 0 0 18px #ff438c;
-}
-
-.subtitle {
-    color: #d99ab9;
-    font-size: 13px;
-    letter-spacing: 4px;
-    margin-top: 5px;
-}
-
-canvas {
-    width: min(96vw, 460px);
-    height: min(96vw, 460px, 57dvh);
-    display: block;
-}
-
-.message {
-    max-width: 370px;
-    text-align: center;
-    font-size: clamp(17px, 4.8vw, 22px);
-    line-height: 1.5;
-    color: #ffe5f0;
-    text-shadow: 0 0 12px #ff4d9d55;
-}
-
-.message span {
-    display: block;
-    color: #ff9bc5;
-    font-size: 20px;
-    margin-top: 9px;
-}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:monospace;-webkit-tap-highlight-color:transparent}
+  canvas{position:fixed;top:0;left:0;width:100%;height:100%}
+  #intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 24px;color:#fff;font-size:14px;line-height:1.8;transition:opacity .8s}
+  #intro.hide{opacity:0;pointer-events:none}
+  #l1{color:#ff2d55} #ok{color:#4dff88;text-shadow:0 0 8px #4dff88}
+  #more{opacity:0;transition:opacity 1s} #more.show{opacity:1}
+  button{background:#8a0026;border:1px solid #ff2d55;color:#fff;font:bold 13px monospace;letter-spacing:2px;padding:14px 26px}
+  small{display:block;color:#888;margin-top:10px}
 </style>
 </head>
-
 <body>
-
-<div class="scene">
-
-    <div class="title">Для тебя, Малика 💗</div>
-    <div class="subtitle">С ЛЮБОВЬЮ...</div>
-
-    <canvas id="rose"></canvas>
-
-    <div class="message">
-        Ты делаешь мой мир прекраснее.
-
-        <span>Эта роза — для тебя. ❤️</span>
-    </div>
-
+<canvas id="c"></canvas>
+<div id="intro">
+  <div id="l1"></div>
+  <div>[status] <span id="ok"></span></div>
+  <div id="more">
+    <p><i>&gt; Секретное сообщение для тебя, открой его</i></p>
+    <button>СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+    <small>(или просто нажми в любом месте)</small>
+  </div>
 </div>
-
 <script>
+const CAPTION = "Люблю тебя, Малика ❤";   // надпись под сердцем
+const PHRASES = ["Я тебя люблю","I love you","Te amo","Ti amo","Je t'aime","Ich liebe dich","Eu te amo",
+"Seni seviyorum","Kocham cię","Ik hou van jou","Jag älskar dig","Σ' αγαπώ","Я тебе кохаю","Aku cinta kamu",
+"Anh yêu em","愛してる","我爱你","사랑해","ฉันรักเธอ","मैं तुमसे प्यार करता हूँ"];
 
-const tg = window.Telegram?.WebApp;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, DPR, words = [], start = null, raf;
 
-if (tg) {
-    tg.ready();
-    tg.expand();
+// Уравнение сердца: точка внутри, если результат <= 0
+const inside = (x,y) => Math.pow(x*x+y*y-1,3) - x*x*y*y*y <= 0;
+const rand = (a,b) => a + Math.random()*(b-a);
+const font = s => `bold ${s}px sans-serif`;
+
+// Каждое слово рисуем один раз в картинку — так анимация не тормозит
+function sprite(text, size, color){
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  g.font = font(size);
+  const w = g.measureText(text).width + 4, h = size*1.6;
+  c.width = Math.ceil(w*DPR); c.height = Math.ceil(h*DPR);
+  g.scale(DPR,DPR); g.font = font(size); g.fillStyle = color;
+  g.textBaseline = 'middle'; g.fillText(text, 2, h/2);
+  return {c,w,h};
 }
 
-const canvas = document.getElementById("rose");
-const ctx = canvas.getContext("2d", {
-    alpha: true
-});
+function build(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
 
-const W = 500;
-const H = 500;
+  const s = Math.min(W*0.97/2.28, H*0.85/2.24);   // масштаб сердца
+  const rowH = s*2.24/27, base = rowH*0.78;
+  const cx = W/2, cy = H/2 + s*0.11;
+  words = [];
 
-const phrase = "для ☆ тебя";
-
-const colors = [
-    "#ff315e",
-    "#ff578b",
-    "#ff83aa",
-    "#ffb5ce",
-    "#ffd9e7",
-    "#ffffff",
-    "#d91b55"
-];
-
-let width = 0;
-let height = 0;
-let startTime = null;
-let previousTime = 0;
-
-let petals = [];
-let labels = [];
-let sprites = [];
-
-// Математические параметры лепестков
-
-const layers = [
-    {
-        count: 10,
-        length: 142,
-        width: 52,
-        height: 8,
-        rows: 5,
-        cols: 3
-    },
-    {
-        count: 9,
-        length: 116,
-        width: 45,
-        height: 22,
-        rows: 5,
-        cols: 3
-    },
-    {
-        count: 8,
-        length: 88,
-        width: 36,
-        height: 37,
-        rows: 5,
-        cols: 3
-    },
-    {
-        count: 6,
-        length: 59,
-        width: 27,
-        height: 51,
-        rows: 4,
-        cols: 3
+  for(let py = cy - 1.22*s + rowH/2; py < cy + s; py += rowH){
+    const y = (cy - py)/s;
+    // ищем отрезки строки внутри сердца (сверху их два)
+    const spans = []; let from = null;
+    for(let px = cx-1.2*s; px <= cx+1.2*s; px += 1){
+      const hit = inside((px-cx)/s, y);
+      if(hit && from===null) from = px;
+      if(!hit && from!==null){ spans.push([from,px]); from = null; }
     }
-];
-
-function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-}
-
-// Готовим текстовые изображения один раз.
-// В каждом кадре будем использовать готовые спрайты.
-
-function createSprites() {
-
-    sprites = colors.map(color => {
-
-        const c = document.createElement("canvas");
-        c.width = 110;
-        c.height = 25;
-
-        const g = c.getContext("2d");
-
-        g.font = "bold 15px Georgia";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-
-        g.fillStyle = color;
-        g.fillText(phrase, 55, 13);
-
-        return c;
-    });
-}
-
-// Поверхность лепестка
-
-function petalPoint(angle, u, v, layer, open, wave) {
-
-    const spread = Math.pow(
-        Math.sin(Math.PI * u),
-        0.75
-    );
-
-    const radius =
-        13 + u * layer.length * open;
-
-    const side =
-        v * layer.width * spread * open;
-
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
-
-    let x = ca * radius - sa * side;
-    let y = sa * radius + ca * side;
-
-    // Чашеобразный изгиб лепестка
-
-    let z =
-        layer.height +
-        Math.sin(Math.PI * u) * 23 +
-        (1 - v * v) * 10 +
-        Math.pow(u, 2) * 13;
-
-    // Лёгкое естественное движение
-
-    z += wave * Math.sin(u * 3.2 + v * 2);
-
-    x += wave * 1.8 * Math.sin(u * 4 + v);
-
-    return { x, y, z };
-}
-
-// Построение цветка
-
-function createRose() {
-
-    petals = [];
-    labels = [];
-
-    layers.forEach((layer, layerIndex) => {
-
-        for (let i = 0; i < layer.count; i++) {
-
-            const angle =
-                i * Math.PI * 2 / layer.count +
-                layerIndex * 0.34;
-
-            petals.push({
-                angle,
-                layer,
-                layerIndex
-            });
-
-            for (let r = 0; r < layer.rows; r++) {
-
-                const u = 0.19 +
-                    r / Math.max(1, layer.rows - 1) * 0.69;
-
-                for (let c = 0; c < layer.cols; c++) {
-
-                    const v =
-                        -0.68 +
-                        c / Math.max(1, layer.cols - 1) * 1.36;
-
-                    labels.push({
-                        angle,
-                        u,
-                        v,
-                        layer,
-                        layerIndex,
-                        sprite: Math.floor(
-                            Math.random() * sprites.length
-                        ),
-                        phase: Math.random() * Math.PI * 2
-                    });
-                }
-            }
-        }
-    });
-
-    // Спираль сердцевины
-
-    for (let i = 0; i < 70; i++) {
-
-        const t = i / 70;
-        const angle = i * 0.27;
-        const radius = 4 + t * 32;
-
-        labels.push({
-            center: true,
-            x: Math.cos(angle) * radius,
-            y: Math.sin(angle) * radius,
-            z: 59 + t * 8,
-            sprite: Math.floor(
-                Math.random() * sprites.length
-            ),
-            phase: Math.random() * Math.PI * 2
+    for(const [a,b] of spans){
+      const room = b-a, row = []; let used = 0;
+      for(let tries=0; tries<60 && used<room; tries++){
+        const text = PHRASES[Math.random()*PHRASES.length|0];
+        const size = base*rand(0.7,1.1);
+        ctx.font = font(size);
+        const w = ctx.measureText(text).width;
+        if(used + w > room) continue;
+        row.push({text,size,w}); used += w + base*0.45;
+      }
+      if(!row.length) continue;
+      const total = row.reduce((n,o)=>n+o.w,0);
+      // растягиваем строку от края до края, чтобы контур был ровным
+      const gap = row.length>1 ? (room-total)/(row.length-1) : 0;
+      let x = row.length>1 ? a : a + (room-total)/2;
+      row.forEach((o,i)=>{
+        const mx = x + o.w/2;
+        words.push({
+          x:mx, y:py,
+          red: sprite(o.text,o.size,'#ff2a4d'),
+          white: sprite(o.text,o.size,'#ffffff'),
+          edge: i===0 || i===row.length-1,
+          angle: (Math.atan2(mx-cx, cy-py) + Math.PI*2) % (Math.PI*2)
         });
+        x += o.w + gap;
+      });
     }
+  }
+  // сначала контур по часовой стрелке, потом заполнение вразнобой
+  const edge = words.filter(o=>o.edge).sort((a,b)=>a.angle-b.angle);
+  edge.forEach((o,i)=> o.t = i/edge.length*4.5);
+  words.filter(o=>!o.edge).forEach(o=> o.t = rand(4.2, 8.5));
 }
 
-// Проекция 3D в 2D
+const ease = p => { p = Math.max(0,Math.min(1,p)); return p*p*(3-2*p); };
 
-function project(p, angleY, angleX, breath) {
-
-    const cy = Math.cos(angleY);
-    const sy = Math.sin(angleY);
-
-    const cx = Math.cos(angleX);
-    const sx = Math.sin(angleX);
-
-    const x1 = p.x * cy - p.z * sy;
-    const z1 = p.x * sy + p.z * cy;
-
-    const y1 = p.y * cx - z1 * sx;
-    const z2 = p.y * sx + z1 * cx;
-
-    const perspective =
-        1 / (1 + z2 / 1100);
-
-    const scale = perspective * breath;
-
-    return {
-        x: 250 + x1 * scale,
-        y: 240 + y1 * scale * 0.86,
-        scale,
-        depth: z2
-    };
+function draw(img, x, y, alpha, scale){
+  if(alpha <= 0.01) return;
+  ctx.globalAlpha = alpha;
+  const w = img.w*scale, h = img.h*scale;
+  ctx.drawImage(img.c, x-w/2, y-h/2, w, h);
 }
 
-// Рисуем основу лепестков
-
-function drawPetal(petal, open, wave, angleY, angleX, breath) {
-
-    const { angle, layer } = petal;
-
-    const points = [
-        petalPoint(angle, 0.08, 0, layer, open, wave),
-        petalPoint(angle, 0.48, -1, layer, open, wave),
-        petalPoint(angle, 0.88, -0.45, layer, open, wave),
-        petalPoint(angle, 1, 0, layer, open, wave),
-        petalPoint(angle, 0.88, 0.45, layer, open, wave),
-        petalPoint(angle, 0.48, 1, layer, open, wave)
-    ].map(p => project(p, angleY, angleX, breath));
-
-    ctx.beginPath();
-
-    ctx.moveTo(points[0].x, points[0].y);
-
-    ctx.quadraticCurveTo(
-        points[1].x, points[1].y,
-        points[2].x, points[2].y
-    );
-
-    ctx.quadraticCurveTo(
-        points[3].x, points[3].y,
-        points[4].x, points[4].y
-    );
-
-    ctx.quadraticCurveTo(
-        points[5].x, points[5].y,
-        points[0].x, points[0].y
-    );
-
-    ctx.closePath();
-
-    const gradient = ctx.createLinearGradient(
-        points[1].x,
-        points[1].y,
-        points[4].x,
-        points[4].y
-    );
-
-    gradient.addColorStop(0, "#7b092c");
-    gradient.addColorStop(0.35, "#d21a51");
-    gradient.addColorStop(0.7, "#ff527e");
-    gradient.addColorStop(1, "#8c103e");
-
-    ctx.fillStyle = gradient;
-    ctx.globalAlpha = 0.23;
-    ctx.fill();
-
-    ctx.globalAlpha = 1;
+function caption(t){
+  const a = ease((t-8.5)/1.5);
+  if(a <= 0) return;
+  const s = Math.min(W*0.97/2.28, H*0.85/2.24);
+  const y = Math.min(H/2 + s*1.11 + 44, H-28);     // сразу под остриём сердца
+  ctx.save();
+  ctx.globalAlpha = a;
+  let size = 32;
+  ctx.font = `italic bold ${size}px serif`;
+  size *= Math.min(1, W*0.9/ctx.measureText(CAPTION).width);
+  ctx.font = `italic bold ${size}px serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#ff2a4d'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#fff';
+  ctx.fillText(CAPTION, W/2, y + (1-a)*14);        // плавно всплывает
+  ctx.restore();
 }
 
-// Стебель и листья
+function frame(now){
+  if(start===null) start = now;
+  const t = (now-start)/1000;
+  ctx.clearRect(0,0,W,H);
+  const fade = 1 - ease((t-15)/2.5);
+  // лёгкое биение после того, как сердце собралось
+  const beat = 1 + 0.018*ease((t-9)/1.5)*Math.pow(Math.max(0,Math.sin(t*4.2)),6);
 
-function drawStem(time) {
-
-    const sway = Math.sin(time * 0.45) * 5;
-
-    ctx.save();
-
-    ctx.lineWidth = 9;
-    ctx.lineCap = "round";
-
-    const stem = ctx.createLinearGradient(
-        220, 290, 280, 480
-    );
-
-    stem.addColorStop(0, "#39834a");
-    stem.addColorStop(1, "#123c28");
-
-    ctx.strokeStyle = stem;
-
-    ctx.beginPath();
-    ctx.moveTo(250, 300);
-    ctx.bezierCurveTo(
-        240 + sway, 360,
-        265 + sway, 415,
-        250 + sway, 485
-    );
-    ctx.stroke();
-
-    // Листья
-
-    function leaf(x, y, side) {
-
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(side * 0.65);
-
-        const gradient = ctx.createLinearGradient(
-            0, -20, 0, 20
-        );
-
-        gradient.addColorStop(0, "#55a765");
-        gradient.addColorStop(1, "#16442b");
-
-        ctx.fillStyle = gradient;
-
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(
-            30, -40,
-            70, -23,
-            75, 0
-        );
-        ctx.bezierCurveTo(
-            45, 28,
-            16, 23,
-            0, 0
-        );
-
-        ctx.fill();
-
-        ctx.strokeStyle = "#9acb85";
-        ctx.lineWidth = 1.5;
-
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(66, 0);
-        ctx.stroke();
-
-        ctx.restore();
-    }
-
-    leaf(249 + sway, 375, -1);
-    leaf(250 + sway, 420, 1);
-
-    ctx.restore();
+  for(const o of words){
+    const age = t - o.t;
+    if(age < 0) continue;
+    const a = ease(age/0.5) * fade;
+    const x = W/2 + (o.x-W/2)*beat, y = H/2 + (o.y-H/2)*beat;
+    const sc = (0.7 + 0.3*ease(age/0.6))*beat;
+    let flash = 1 - ease((age-0.3)/0.9);              // новое слово белое
+    if(o.spark !== undefined){
+      const k = (t-o.spark)/1.2;
+      if(k>1) o.spark = undefined;
+      else flash = Math.max(flash, Math.sin(Math.PI*Math.max(0,k)));
+    } else if(age>2 && Math.random()<0.0007) o.spark = t;  // мерцание
+    draw(o.red, x, y, a*(1-flash), sc);
+    draw(o.white, x, y, a*flash, sc);
+  }
+  caption(t);                  // надпись остаётся, когда сердце гаснет
+  ctx.globalAlpha = 1;
+  if(t < 18) raf = requestAnimationFrame(frame);
+  else start = null;          // закончилось: нажми, чтобы повторить
 }
 
-// Основной цикл
-
-function draw(time) {
-
-    if (startTime === null) {
-        startTime = time;
-    }
-
-    const elapsed = (time - startTime) / 1000;
-
-    const delta = previousTime
-        ? Math.min((time - previousTime) / 1000, 0.05)
-        : 0;
-
-    previousTime = time;
-
-    ctx.clearRect(0, 0, W, H);
-
-    // Постепенное раскрытие бутона
-
-    const opening = clamp(elapsed / 5, 0, 1);
-
-    const open =
-        0.66 +
-        0.34 * (opening * opening * (3 - 2 * opening));
-
-    // Мягкое дыхание цветка
-
-    const breath =
-        1 + Math.sin(elapsed * 1.1) * 0.008;
-
-    const wave =
-        Math.sin(elapsed * 1.4) * 2.5;
-
-    // Очень медленное движение камеры
-
-    const angleY =
-        Math.sin(elapsed * 0.24) * 0.14;
-
-    const angleX =
-        -0.13 + Math.sin(elapsed * 0.31) * 0.025;
-
-    drawStem(elapsed);
-
-    // Подсветка
-
-    const glow = ctx.createRadialGradient(
-        250, 240, 10,
-        250, 240, 190
-    );
-
-    glow.addColorStop(0, "rgba(255,35,100,0.17)");
-    glow.addColorStop(0.5, "rgba(180,10,75,0.08)");
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-
-    ctx.fillStyle = glow;
-    ctx.fillRect(40, 35, 420, 400);
-
-    // Рисуем лепестки от дальних к ближним
-
-    const sortedPetals = petals.map(p => {
-
-        const point = petalPoint(
-            p.angle, 0.5, 0,
-            p.layer, open, wave
-        );
-
-        return {
-            petal: p,
-            depth: project(
-                point, angleY, angleX, breath
-            ).depth
-        };
-
-    }).sort((a, b) => b.depth - a.depth);
-
-    for (const item of sortedPetals) {
-
-        drawPetal(
-            item.petal,
-            open,
-            wave,
-            angleY,
-            angleX,
-            breath
-        );
-    }
-
-    // Текстовые ленты движутся вместе с лепестками
-
-    const sortedLabels = labels.map(p => {
-
-        let point;
-
-        if (p.center) {
-            point = {
-                x: p.x,
-                y: p.y,
-                z: p.z
-            };
-        } else {
-            point = petalPoint(
-                p.angle,
-                p.u,
-                p.v,
-                p.layer,
-                open,
-                wave
-            );
-        }
-
-        return {
-            p,
-            point: project(
-                point,
-                angleY,
-                angleX,
-                breath
-            )
-        };
-
-    }).sort((a, b) =>
-        b.point.depth - a.point.depth
-    );
-
-    for (const item of sortedLabels) {
-
-        const p = item.p;
-        const point = item.point;
-
-        const pulse =
-            0.82 +
-            Math.sin(elapsed * 1.7 + p.phase) * 0.18;
-
-        const scale = point.scale;
-
-        ctx.save();
-
-        ctx.translate(point.x, point.y);
-
-        // Наклон текста повторяет направление лепестка
-
-        if (!p.center) {
-            ctx.rotate(p.angle + Math.PI / 2);
-        } else {
-            ctx.rotate(elapsed * 0.08);
-        }
-
-        ctx.globalAlpha = pulse;
-
-        const size = 0.76 * scale;
-
-        ctx.drawImage(
-            sprites[p.sprite],
-            -55 * size,
-            -12.5 * size,
-            110 * size,
-            25 * size
-        );
-
-        ctx.restore();
-    }
-
-    ctx.globalAlpha = 1;
-
-    requestAnimationFrame(draw);
+function play(){
+  if(start!==null) return;
+  document.getElementById('intro').classList.add('hide');
+  cancelAnimationFrame(raf);
+  build();
+  raf = requestAnimationFrame(frame);
 }
 
-// Запуск
-
-createSprites();
-createRose();
-resize();
-
-function resize() {
-
-    const rect = canvas.getBoundingClientRect();
-
-    const dpr = Math.min(
-        window.devicePixelRatio || 1,
-        1.5
-    );
-
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-
-    ctx.setTransform(
-        canvas.width / W,
-        0,
-        0,
-        canvas.height / H,
-        0,
-        0
-    );
+function type(el, text, done){
+  let i = 0;
+  const id = setInterval(()=>{
+    el.textContent = text.slice(0,++i);
+    if(i>=text.length){ clearInterval(id); done(); }
+  }, 55);
 }
-
-window.addEventListener("resize", resize);
-
-requestAnimationFrame(draw);
-
+type(document.getElementById('l1'), '[system] Initializing heart.PROTOCOL_v2.0...', ()=>{
+  setTimeout(()=>{
+    document.getElementById('ok').textContent = 'READY';
+    document.getElementById('more').classList.add('show');
+    addEventListener('click', play);
+  }, 600);
+});
 </script>
-
 </body>
 </html>
 
